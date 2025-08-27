@@ -1,0 +1,247 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Status {
+  DANG_CHIEU  @map("ĐANG CHIẾU")
+  SAP_CHIEU   @map("SẮP CHIẾU")
+  NGUNG_CHIEU @map("NGƯNG CHIẾU")
+}
+
+model User {
+  ma_user       Int       @id @default(autoincrement())
+  email         String    @unique
+  mat_khau      String?
+  ho_ten        String?
+  role          Role      @default(USER)
+  so_dien_thoai String?
+  ngay_sinh     DateTime?
+  dia_chi       String?
+  refreshToken  String?   @db.LongText
+  googleId      String?   @unique
+  dat_ve        DatVe[]
+  danh_gia      DanhGia[]
+}
+
+model Phim {
+  ma_phim             Int             @id
+  ma_gioi_han_tuoi    Int
+  ten_phim            String          @db.VarChar(200)
+  thoi_luong_phut     Int?
+  ngay_phat_hanh      DateTime
+  ngay_chieu_som      DateTime?
+  do_pho_bien         Float?
+  phim_rapchieu       Phim_RapChieu[]
+  link_trailer        String?         @db.VarChar(1000)
+  anh_header          String?         @db.VarChar(1000)
+  anh_poster          String?         @db.VarChar(1000)
+  tom_tat             String?         @db.VarChar(4000)
+  kieu_ngon_ngu       Json            @default("{\"0\":\"Phụ đề\"}")
+  tong_diem_danh_gia  Float           @default(0.0)
+  luot_danh_gia       Int             @default(0)
+  trang_thai_toan_cuc Int             @default(0)
+  danhgia             DanhGia[]
+  theloai             TheLoai[]
+  phim_dienvien       Phim_DienVien[]
+  gioi_han_tuoi       GioiHanTuoi     @relation(fields: [ma_gioi_han_tuoi], references: [ma_gioi_han_tuoi])
+  suat_chieu          SuatChieu[]
+}
+
+model Phim_DienVien {
+  ma_phim      Int
+  ma_dien_vien Int
+  character    String?
+
+  phim     Phim     @relation(fields: [ma_phim], references: [ma_phim], onDelete: Cascade)
+  dienVien DienVien @relation(fields: [ma_dien_vien], references: [ma_dien_vien])
+
+  @@id([ma_phim, ma_dien_vien])
+}
+
+model GioiHanTuoi {
+  ma_gioi_han_tuoi Int    @id @default(autoincrement())
+  ky_hieu          String
+  mo_ta            String
+  phim             Phim[]
+}
+
+model TheLoai {
+  ma_the_loai  Int    @id
+  ten_the_loai String
+  phim         Phim[]
+}
+
+model DienVien {
+  ma_dien_vien  Int             @id
+  ten_dien_vien String?
+  avatar        String?
+  phim_dienvien Phim_DienVien[]
+}
+
+model HeThongRap {
+  ma_he_thong  Int                  @id @default(autoincrement())
+  ten_he_thong String
+  rap_chieu    RapChieu[]
+  loai_ghe     HeThongRap_LoaiGhe[]
+  do_an        DoAn[]
+}
+
+model RapChieu {
+  ma_rap        Int             @id @default(autoincrement())
+  ma_he_thong   Int
+  ten_rap       String          @db.VarChar(200)
+  dia_chi       String          @db.VarChar(200)
+  he_thong      HeThongRap      @relation(fields: [ma_he_thong], references: [ma_he_thong])
+  phim_rapchieu Phim_RapChieu[]
+  phong_chieu   PhongChieu[]
+}
+
+model Phim_RapChieu {
+  ma_phim       Int
+  ma_rap        Int
+  trang_thai    Status
+  ngay_ket_thuc DateTime
+
+  // Relations
+  phim      Phim     @relation(fields: [ma_phim], references: [ma_phim], onDelete: Cascade)
+  rap_chieu RapChieu @relation(fields: [ma_rap], references: [ma_rap])
+
+  @@id([ma_phim, ma_rap]) // composite PK cho bảng n-n
+}
+
+model PhongChieu {
+  ma_phong     Int    @id @default(autoincrement())
+  ma_rap       Int
+  so_phong     String @db.VarChar(5)
+  ma_loai_suat Int
+
+  // Quan hệ với bảng RAP nếu có
+  rap_chieu  RapChieu    @relation(fields: [ma_rap], references: [ma_rap])
+  loai_suat  LoaiSuat    @relation(fields: [ma_loai_suat], references: [ma_loai_suat])
+  ghe        Ghe[]
+  suat_chieu SuatChieu[]
+}
+
+model LoaiSuat {
+  ma_loai_suat  Int          @id @default(autoincrement())
+  ten_loai_suat String
+  phu_phi       Float
+  phong_chieu   PhongChieu[]
+}
+
+model LoaiGhe {
+  ma_loai_ghe  Int                  @id @default(autoincrement())
+  ten_loai_ghe String
+  ghe          Ghe[]
+  he_thong_rap HeThongRap_LoaiGhe[]
+}
+
+model HeThongRap_LoaiGhe {
+  ma_loai_ghe Int
+  ma_he_thong Int
+  gia_tien    Float
+
+  loaiGhe      LoaiGhe    @relation(fields: [ma_loai_ghe], references: [ma_loai_ghe])
+  he_thong_rap HeThongRap @relation(fields: [ma_he_thong], references: [ma_he_thong])
+
+  @@id([ma_loai_ghe, ma_he_thong]) // composite key
+}
+
+model Ghe {
+  ma_ghe      Int        @id @default(autoincrement())
+  ma_loai_ghe Int
+  ma_phong    Int
+  vi_tri_ghe  String     @db.VarChar(10)
+  dat_ve      DatVe[]
+  loai_ghe    LoaiGhe    @relation(fields: [ma_loai_ghe], references: [ma_loai_ghe])
+  phong_chieu PhongChieu @relation(fields: [ma_phong], references: [ma_phong])
+}
+
+model SuatChieu {
+  ma_suat_chieu Int @id @default(autoincrement())
+  ma_phim       Int
+  ma_phong      Int
+
+  thoi_gian_chieu    DateTime
+  thoi_gian_ket_thuc DateTime
+
+  // Quan hệ
+  phim   Phim       @relation(fields: [ma_phim], references: [ma_phim], onDelete: Cascade)
+  phong  PhongChieu @relation(fields: [ma_phong], references: [ma_phong])
+  dat_ve DatVe[]
+
+  @@unique([ma_phim, ma_phong, thoi_gian_chieu])
+}
+
+model DatVe {
+  ma_dat_ve     Int          @id @default(autoincrement())
+  ma_suat_chieu Int
+  ma_user       Int
+  gia_ve_final  Float
+  ngay_gio_tao  DateTime     @default(now())
+  ghe           Ghe[]
+  user          User         @relation(fields: [ma_user], references: [ma_user])
+  suat_chieu    SuatChieu    @relation(fields: [ma_suat_chieu], references: [ma_suat_chieu])
+  datVeDoAn     DatVe_DoAn[] // quan hệ với DoAn
+}
+
+model DoAn {
+  ma_do_an    Int          @id @default(autoincrement())
+  ma_he_thong Int
+  ten_combo   String       @db.VarChar(100)
+  mo_ta       String?      @db.VarChar(1000)
+  hinh_anh    String?
+  gia         Int
+  he_thong    HeThongRap   @relation(fields: [ma_he_thong], references: [ma_he_thong])
+  datVeDoAn   DatVe_DoAn[] // quan hệ với DatVe
+}
+
+model DatVe_DoAn {
+  ma_dat_ve Int
+  ma_do_an  Int
+  so_luong  Int
+
+  datVe DatVe @relation(fields: [ma_dat_ve], references: [ma_dat_ve], onDelete: Cascade)
+  doAn  DoAn  @relation(fields: [ma_do_an], references: [ma_do_an], onDelete: Cascade)
+
+  @@id([ma_dat_ve, ma_do_an]) // composite primary key
+}
+
+model DanhGia {
+  ma_danh_gia   Int      @id @default(autoincrement())
+  ma_phim       Int
+  ma_user       Int
+  diem_danh_gia Float
+  noi_dung      String   @db.VarChar(2000)
+  ngay_danh_gia DateTime @db.Date
+
+  // Quan hệ
+  phim Phim @relation(fields: [ma_phim], references: [ma_phim], onDelete: Cascade)
+  user User @relation(fields: [ma_user], references: [ma_user], onDelete: Cascade)
+}
+
+model TinTuc {
+  ma_tin_tuc   Int       @id // id bài viết, lấy từ moveek
+  tieu_de      String
+  tac_gia      String?
+  ngay_tao     DateTime?
+  mo_ta        String?   @db.VarChar(2000)
+  hinh_anh     String?
+  url_chi_tiet String?   @unique // URL duy nhất
+}
